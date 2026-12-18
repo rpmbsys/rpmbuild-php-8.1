@@ -143,7 +143,7 @@
 %bcond_without         dtrace
 %bcond_without         zip
 
-%global rpmrel 4
+%global rpmrel 5
 %global baserel %{rpmrel}%{?dist}
 
 Summary: PHP scripting language for creating dynamic web sites
@@ -220,11 +220,14 @@ Patch46: php-8.0.7-argon2.patch
 Patch47: php-8.1.0-phpinfo.patch
 
 Patch60: php-5.6.31-no-scan-dir-override.patch
+# Refuse SQLite3::loadExtension() in every web server SAPI; upstream refuses
+# it only in ZTS builds
+Patch61: php-8.1.34-sqlite-loadext.patch
 
 # Upstream fixes (100+)
 
 # Security fixes (200+)
-# Backported from 8.2 by remirepo (php81 8.1.34-7, git.remirepo.net rpms/php/php81.git)
+# Backported from 8.2 by remirepo (php81 8.1.34-9, git.remirepo.net rpms/php/php81.git)
 # GHSA-w476-322c-wpvm (CVE-2025-14179) pdo_firebird SQL injection via NUL bytes
 Patch200: php-cve-2025-14179.patch
 # GHSA-85c2-q967-79q5 (CVE-2026-6722) soap stale ref_map pointer with Apache Map
@@ -255,8 +258,11 @@ Patch212: php-gh22643.patch
 Patch213: php-from-8.2.34-to-8.1.patch
 # 8.2.35: GHSA-w8hw-w9fx-j79w, GHSA-6wmf-4rv5-p3rp bailout mitigation
 Patch214: php-from-8.2.35-to-8.1.patch
-# 8.2.36 security release, ported to 8.1; CVE-2024-11235
+# 8.2.36 security release, ported to 8.1 (remirepo dropped the CVE-2024-11235
+# fix from it in 8.1.34-8: 8.1 is not affected)
 Patch215: php-from-8.2.36-to-8.1.patch
+# 8.2.37 security release, ported to 8.1 (remirepo php81 8.1.34-9)
+Patch216: php-from-8.2.37-to-8.1.patch
 
 # Fixes for tests (300+)
 # Factory is droped from system tzdata
@@ -790,6 +796,7 @@ find . -name '._*' -delete
 %patch -P47 -p1 -b .phpinfo
 
 %patch -P60 -p1
+%patch -P61 -p1 -b .sqlite-loadext
 
 # upstream patches
 
@@ -810,6 +817,7 @@ find . -name '._*' -delete
 %patch -P213 -p1 -b .8234
 %patch -P214 -p1 -b .8235
 %patch -P215 -p1 -b .8236
+%patch -P216 -p1 -b .8237
 
 # Fixes for tests
 %patch -P300 -p1 -b .datetests
@@ -1027,7 +1035,7 @@ ln -sf ../configure
     --with-pdo-mysql=mysqlnd \
     --with-openssl \
     --without-password-argon2 \
-    --with-pdo-odbc=unixODBC,%{_prefix} \
+    --without-pdo-odbc \
     --with-pic \
     --with-system-ciphers \
     --with-system-tzdata \
@@ -1622,6 +1630,44 @@ exit 0
 %endif
 
 %changelog
+* Fri Dec 18 2026 Alexander Ursu <alexander.ursu@gmail.com> - 8.1.34-5
+- Add remirepo's 8.2.37 backport (php81 8.1.34-9) as Patch216 and take his
+  refreshed php-from-8.2.36-to-8.1.patch (CVE-2024-11235 fix dropped: 8.1
+  is not affected)
+- Fix PHP Apache module use-after-free during internal redirects
+  CVE-2026-151113
+- Fix PHP Apache module memory corruption after an included script is aborted
+  CVE-2026-150630
+- Fixed Temporary files left behind by aborted requests can fill the disk
+  CVE-2024-8928
+- Fix Unbounded loop in DateTimeZone::getTransitions() can lead to denial of service
+  CVE-2026-150739
+- Fix PHP-FPM sample status page XSS via status values inserted as HTML
+  CVE-2026-150387
+- Fixed MySQL string escaping bypass with the gb18030 charset can lead to SQL injection
+  CVE-2026-151070
+- Fix Mysqlnd over-reads in greeting and column definition packets
+  CVE-2026-151083
+- Fixed JIT memory corruption after a process is terminated during a compilation
+  CVE-2026-150691
+- Fix OPcache shared cache type confusion can crash PHP workers
+  CVE-2026-150690
+- Fix PDO Firebird BLOB fetch can return uninitialized memory
+  CVE-2026-151112
+- Fix Session files handler leaks path existence in strict mode
+  CVE-2026-150728
+- Fix SOAP crashes when importing the XMLDSIG schema
+- Fix SOAP WSDL schema attribute that refers to itself can crash PHP
+  CVE-2026-151055
+- Fix SOAP WSDL schema group references resolved without a depth limit can crash PHP
+  CVE-2026-151056
+- Fix Shell escaping bypass with legacy charsets can lead to command injection
+  CVE-2026-128988
+- Build without PDO_ODBC: it was compiled into every SAPI, including the
+  Apache module, and loads the driver library a DSN names into the process
+- Refuse SQLite3::loadExtension() in web server SAPIs: upstream refuses it
+  only in ZTS builds
+
 * Fri Nov 20 2026 Alexander Ursu <alexander.ursu@gmail.com> - 8.1.34-4
 - Security patches (Patch200+) replaced by remirepo's 8.1 backport series
   (php81 8.1.34-7); the 8.1.34-3 fixes are carried over unchanged in substance
